@@ -1,38 +1,23 @@
-import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { Injectable } from '@angular/core';
 import { AppSettings, ConceptNode, Flashcard, QuizQuestion, StudySession, ChatMessage } from '../models/study-session.model';
-import { MockDataService } from './mock-data.service';
 
 @Injectable({
   providedIn: 'root'
 })
 export class LlmService {
-  private http = inject(HttpClient);
-  private mockData = inject(MockDataService);
-
   /**
-   * Tests the user's API key and provider connection.
+   * Tests the user's Google Gemini API key.
    */
   async testConnection(settings: AppSettings): Promise<{ success: boolean; message: string }> {
     if (!settings.apiKey?.trim()) {
-      return { success: false, message: 'Please enter an API key first.' };
+      return { success: false, message: 'A Google Gemini API key is required.' };
     }
 
-    const model = this.resolveGeminiModel(settings);
-
     try {
-      if (settings.provider === 'gemini') {
-        await this.callGemini(settings.apiKey, model, [
-          { role: 'user', content: 'Respond with exactly this JSON: {"status":"connected"}' }
-        ], true);
-        return { success: true, message: `Successfully connected to Google Gemini (${model})!` };
-      } else {
-        const openAiModel = settings.model || 'gpt-4o-mini';
-        await this.callOpenAi(settings.apiKey, openAiModel, [
-          { role: 'user', content: 'Respond with JSON: {"status":"connected"}' }
-        ], true);
-        return { success: true, message: `Successfully connected to OpenAI (${openAiModel})!` };
-      }
+      await this.callGemini(settings.apiKey, [
+        { role: 'user', content: 'Respond with exactly this JSON: {"status":"connected"}' }
+      ], true);
+      return { success: true, message: 'Successfully connected to Google Gemini (Gemini 4 Hydrogen)!' };
     } catch (err: any) {
       return { success: false, message: err.message || 'Connection test failed.' };
     }
@@ -47,11 +32,8 @@ export class LlmService {
     mode: 'standard' | 'quiz' | 'socratic',
     settings: AppSettings
   ): Promise<StudySession> {
-    // If no API key is supplied or offline mode is forced, use mock generator
-    if (!settings.apiKey?.trim() || settings.offlineDemoMode) {
-      // Simulate brief thinking delay for smooth UX transition
-      await new Promise(res => setTimeout(res, 600));
-      return this.mockData.generateProceduralSession(content, sourceType, mode);
+    if (!settings.apiKey?.trim()) {
+      throw new Error('A Google Gemini API key is required. Add your key in Settings to create a study session.');
     }
 
     const systemPrompt = `You are InstaTutor, an elite educational architect specializing in cognitive science, micro-learning, and structured pedagogy.
@@ -107,19 +89,9 @@ ${content}
 """`;
 
     try {
-      let rawJson: string;
-      const geminiModel = this.resolveGeminiModel(settings);
-
-      if (settings.provider === 'gemini') {
-        rawJson = await this.callGemini(settings.apiKey, geminiModel, [
-          { role: 'user', content: `${systemPrompt}\n\n${userPrompt}` }
-        ], true);
-      } else {
-        rawJson = await this.callOpenAi(settings.apiKey, settings.model || 'gpt-4o-mini', [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt }
-        ], true);
-      }
+      const rawJson = await this.callGemini(settings.apiKey, [
+        { role: 'user', content: `${systemPrompt}\n\n${userPrompt}` }
+      ], true);
 
       const parsed = this.cleanAndParseJson(rawJson);
       return this.normalizeSession(parsed, content, sourceType, mode);
@@ -162,31 +134,15 @@ ${socraticRules}
 
 Tone: Encouraging, intellectually stimulating, rigorous yet accessible.`;
 
-    // Offline / Mock fallback
-    if (!settings.apiKey?.trim() || settings.offlineDemoMode) {
-      await new Promise(res => setTimeout(res, 500));
-      return this.generateMockSocraticReply(conversation, activeConcept, isShowAnswerRequest);
+    if (!settings.apiKey?.trim()) {
+      throw new Error('A Google Gemini API key is required. Add your key in Settings to continue the conversation.');
     }
 
     try {
-      const messagesForApi = [
-        { role: 'system', content: systemPrompt },
-        ...conversation.map(m => ({
-          role: m.role,
-          content: m.content
-        }))
-      ];
-
-      let reply: string;
-      if (settings.provider === 'gemini') {
-        const geminiModel = this.resolveGeminiModel(settings);
-        const fullPrompt = `${systemPrompt}\n\n` + conversation.map(m => `${m.role.toUpperCase()}: ${m.content}`).join('\n\n') + '\n\nASSISTANT:';
-        reply = await this.callGemini(settings.apiKey, geminiModel, [
-          { role: 'user', content: fullPrompt }
-        ], false);
-      } else {
-        reply = await this.callOpenAi(settings.apiKey, settings.model || 'gpt-4o-mini', messagesForApi, false);
-      }
+      const fullPrompt = `${systemPrompt}\n\n` + conversation.map(m => `${m.role.toUpperCase()}: ${m.content}`).join('\n\n') + '\n\nASSISTANT:';
+      const reply = await this.callGemini(settings.apiKey, [
+        { role: 'user', content: fullPrompt }
+      ], false);
 
       return {
         content: reply.trim(),
@@ -198,21 +154,8 @@ Tone: Encouraging, intellectually stimulating, rigorous yet accessible.`;
     }
   }
 
-  private resolveGeminiModel(settings: AppSettings): string {
-    const preferred = (settings.model || 'gemini-3.8-flash').trim();
-    const normalized = preferred.toLowerCase();
-
-    if (normalized.startsWith('gemini-1.5')) return 'gemini-3.8-flash';
-    if (normalized.startsWith('gemini-2.0')) return 'gemini-3.8-flash';
-    if (normalized.startsWith('gemini-2.5')) return 'gemini-3.8-flash';
-    if (normalized.startsWith('gemini-3')) return 'gemini-3.8-flash';
-
-    return preferred || 'gemini-3.8-flash';
-  }
-
-  private async callGemini(apiKey: string, model: string, messages: { role: string; content: string }[], jsonMode: boolean): Promise<string> {
-    const resolvedModel = this.resolveGeminiModel({ apiKey, provider: 'gemini', model, temperature: 0.4, offlineDemoMode: false });
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${resolvedModel}:generateContent?key=${apiKey.trim()}`;
+  private async callGemini(apiKey: string, messages: { role: string; content: string }[], jsonMode: boolean): Promise<string> {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent?key=${apiKey.trim()}`;
     
     const contents = messages.map(m => ({
       role: m.role === 'assistant' ? 'model' : 'user',
@@ -266,45 +209,6 @@ Tone: Encouraging, intellectually stimulating, rigorous yet accessible.`;
       throw new Error('Gemini returned an empty response. Check safety filters or prompt length.');
     }
     return text;
-  }
-
-  private async callOpenAi(apiKey: string, model: string, messages: { role: string; content: string }[], jsonMode: boolean): Promise<string> {
-    const url = 'https://api.openai.com/v1/chat/completions';
-    const body: any = {
-      model,
-      messages,
-      temperature: 0.4
-    };
-
-    if (jsonMode) {
-      body.response_format = { type: 'json_object' };
-    }
-
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey.trim()}`
-      },
-      body: JSON.stringify(body)
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      let parsedMessage = errorText;
-      try {
-        const errObj = JSON.parse(errorText);
-        parsedMessage = errObj.error?.message || errorText;
-      } catch {}
-      throw new Error(`OpenAI API Error (${response.status}): ${parsedMessage}`);
-    }
-
-    const data = await response.json();
-    const reply = data.choices?.[0]?.message?.content;
-    if (!reply) {
-      throw new Error('OpenAI returned an empty response.');
-    }
-    return reply;
   }
 
   private cleanAndParseJson(text: string): any {
@@ -391,31 +295,4 @@ Tone: Encouraging, intellectually stimulating, rigorous yet accessible.`;
     }));
   }
 
-  private generateMockSocraticReply(
-    conversation: ChatMessage[],
-    activeConcept: ConceptNode | null,
-    isShowAnswer: boolean
-  ): { content: string; isHint: boolean } {
-    const conceptName = activeConcept?.label || 'this concept';
-
-    if (isShowAnswer) {
-      return {
-        content: `Here is the direct explanation: ${conceptName} operates on the principle that underlying states interact dynamically to produce the observed phenomena. Notice how altering the initial condition shifts the entire outcome. Now that you see the direct answer, how would you test this in a real-world edge case?`,
-        isHint: false
-      };
-    }
-
-    const replies = [
-      `That is an intriguing angle! If we consider ${conceptName}, what would happen if the primary variable were doubled? How would the balance shift?`,
-      `You are touching on a key mechanism here. Before we draw a conclusion, what implicit assumption are we making about the baseline condition?`,
-      `Think about an intuitive analogy: if this were a physical water pipe or circuit, where would the bottleneck occur in ${conceptName}?`,
-      `Notice how your explanation connects to the broader picture. Could there be a hidden constraint we have not yet accounted for?`
-    ];
-
-    const pick = replies[Math.floor(Math.random() * replies.length)];
-    return {
-      content: pick,
-      isHint: true
-    };
-  }
 }

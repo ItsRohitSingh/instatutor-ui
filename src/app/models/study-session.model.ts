@@ -57,8 +57,6 @@ export interface StudySession {
 
 export interface AppSettings {
   apiKey: string;
-  provider: 'gemini' | 'openai';
   model: string;
   temperature: number;
-  offlineDemoMode: boolean;
 }

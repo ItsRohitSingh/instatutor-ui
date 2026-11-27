@@ -1,7 +1,6 @@
 import { Injectable, inject, signal, computed, effect } from '@angular/core';
 import { StudySession, ConceptNode, Flashcard, QuizQuestion, ChatMessage, AppSettings } from '../models/study-session.model';
 import { StorageService } from './storage.service';
-import { MockDataService } from './mock-data.service';
 import { LlmService } from './llm.service';
 import { SpacedRepetitionService } from './spaced-repetition.service';
 
@@ -12,7 +11,6 @@ export type WorkspaceTab = 'chat' | 'flashcards' | 'conceptMap' | 'quiz';
 })
 export class SessionStoreService {
   private storage = inject(StorageService);
-  private mockData = inject(MockDataService);
   private llmService = inject(LlmService);
   private srs = inject(SpacedRepetitionService);
 
@@ -117,12 +115,17 @@ export class SessionStoreService {
   }
 
   private initializeState(): void {
-    let savedSessions = this.storage.loadSessions();
-    if (!savedSessions || savedSessions.length === 0) {
-      savedSessions = this.mockData.getSampleSessions();
-      this.storage.saveSessions(savedSessions);
-    }
+    const legacySampleIds = new Set([
+      'session-quantum-computing',
+      'session-transformer-architecture',
+      'session-macroeconomics'
+    ]);
+    const savedSessions = this.storage.loadSessions().filter(session =>
+      !legacySampleIds.has(session.id)
+      && !(typeof session.title === 'string' && session.title.endsWith(' (Offline Backup)'))
+    );
     this.sessions.set(savedSessions);
+    this.storage.saveSessions(savedSessions);
 
     const savedActiveId = this.storage.loadActiveSessionId();
     if (savedActiveId && savedSessions.some(s => s.id === savedActiveId)) {
@@ -193,24 +196,15 @@ export class SessionStoreService {
         this.activeTab.set('chat');
       }
 
-      const isLiveAi = this.settings().apiKey?.trim() && !this.settings().offlineDemoMode;
       this.showToast(
-        isLiveAi 
-          ? `Created with live ${this.settings().provider.toUpperCase()}: "${newSession.title}"` 
-          : `Created with simulation engine: "${newSession.title}"`, 
+        `Created with Google Gemini: "${newSession.title}"`,
         'success'
       );
       return true;
     } catch (err: any) {
-      console.error('Failed to create session with live AI', err);
-      this.showToast(`Live AI error: ${err.message}. Switched to offline backup.`, 'error');
-      
-      // Generate fallback so user still gets an interactive session
-      const fallback = this.mockData.generateProceduralSession(content, sourceType, mode);
-      fallback.title = `${fallback.title} (Offline Backup)`;
-      this.sessions.update(list => [fallback, ...list]);
-      this.activeSessionId.set(fallback.id);
-      return true;
+      console.error('Failed to create session with Google Gemini', err);
+      this.showToast(`Google Gemini error: ${err.message || 'Check your API key or network connection.'}`, 'error');
+      return false;
     } finally {
       this.isGenerating.set(false);
     }

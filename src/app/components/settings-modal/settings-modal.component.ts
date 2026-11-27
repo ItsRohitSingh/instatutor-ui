@@ -11,11 +11,9 @@ import {
   ShieldCheck, 
   Eye, 
   EyeOff, 
-  Check, 
   AlertCircle, 
   Trash2,
   ExternalLink,
-  Sparkles,
   Zap,
   CheckCircle2
 } from 'lucide-angular';
@@ -48,20 +46,20 @@ import {
         <div class="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
           
           <!-- Mode Status Badge Banner -->
-          @if (currentSettings.apiKey && !currentSettings.offlineDemoMode) {
+          @if (currentSettings.apiKey.trim()) {
             <div class="p-3.5 rounded-xl bg-emerald-950/40 border border-emerald-500/40 text-emerald-200 text-xs flex items-center gap-3">
               <div class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></div>
               <div>
-                <strong class="font-bold text-emerald-300">Live AI Mode Active:</strong>
-                Calling {{ currentSettings.provider === 'gemini' ? 'Google Gemini' : 'OpenAI' }} directly from your browser.
+                <strong class="font-bold text-emerald-300">Google Gemini key configured:</strong>
+                Calling Google Gemini directly from your browser.
               </div>
             </div>
           } @else {
             <div class="p-3.5 rounded-xl bg-amber-950/40 border border-amber-500/40 text-amber-200 text-xs flex items-center gap-3">
               <div class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></div>
               <div>
-                <strong class="font-bold text-amber-300">Offline Simulation Mode Active:</strong>
-                Paste your API key below and test connection to call actual AI models!
+                <strong class="font-bold text-amber-300">Google Gemini API key required:</strong>
+                Add your key to create a study session or chat with your tutor.
               </div>
             </div>
           }
@@ -73,51 +71,8 @@ import {
               <span class="font-semibold text-teal-300">100% Client-Side Privacy Guarantee</span>
               <p class="text-teal-200/80 leading-relaxed text-[11px]">
                 Your API key is stored exclusively in your browser's <code class="bg-teal-900/60 px-1 py-0.5 rounded text-teal-300">localStorage</code>. 
-                API requests travel directly to Google Gemini or OpenAI with zero proxy or intermediate servers.
+                API requests travel directly to Google Gemini with zero proxy or intermediate servers.
               </p>
-            </div>
-          </div>
-
-          <!-- Provider Selection -->
-          <div class="space-y-2">
-            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300">
-              1. Choose LLM Provider
-            </label>
-            <div class="grid grid-cols-2 gap-3">
-              <button 
-                type="button"
-                (click)="setProvider('gemini')"
-                [class]="currentSettings.provider === 'gemini' 
-                  ? 'p-3 rounded-xl border-2 border-teal-500 bg-teal-500/10 text-white font-medium flex items-center justify-between text-left' 
-                  : 'p-3 rounded-xl border border-slate-700 bg-slate-800/60 text-slate-400 hover:border-slate-600 hover:text-slate-200 flex items-center justify-between text-left'">
-                <div>
-                  <div class="text-sm font-semibold flex items-center gap-1.5 text-white">
-                    <lucide-icon [img]="SparklesIcon" class="w-4 h-4 text-teal-400"></lucide-icon>
-                    Google Gemini
-                  </div>
-                  <div class="text-[11px] text-slate-400 mt-0.5">Free API key with high limits</div>
-                </div>
-                @if (currentSettings.provider === 'gemini') {
-                  <lucide-icon [img]="CheckIcon" class="w-4 h-4 text-teal-400"></lucide-icon>
-                }
-              </button>
-
-              <button 
-                type="button"
-                (click)="setProvider('openai')"
-                [class]="currentSettings.provider === 'openai' 
-                  ? 'p-3 rounded-xl border-2 border-teal-500 bg-teal-500/10 text-white font-medium flex items-center justify-between text-left' 
-                  : 'p-3 rounded-xl border border-slate-700 bg-slate-800/60 text-slate-400 hover:border-slate-600 hover:text-slate-200 flex items-center justify-between text-left'">
-                <div>
-                  <div class="text-sm font-semibold flex items-center gap-1.5 text-white">
-                    OpenAI
-                  </div>
-                  <div class="text-[11px] text-slate-400 mt-0.5">GPT-4o Mini & GPT-4o</div>
-                </div>
-                @if (currentSettings.provider === 'openai') {
-                  <lucide-icon [img]="CheckIcon" class="w-4 h-4 text-teal-400"></lucide-icon>
-                }
-              </button>
             </div>
           </div>
 
@@ -125,14 +80,14 @@ import {
           <div class="space-y-2">
             <div class="flex items-center justify-between">
               <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300">
-                2. Enter {{ currentSettings.provider === 'gemini' ? 'Gemini' : 'OpenAI' }} API Key
+                1. Enter Google Gemini API Key
               </label>
               <a 
-                [href]="currentSettings.provider === 'gemini' ? 'https://aistudio.google.com/app/apikey' : 'https://platform.openai.com/api-keys'" 
+                href="https://aistudio.google.com/app/apikey"
                 target="_blank" 
                 rel="noreferrer"
                 class="text-xs text-teal-400 hover:text-teal-300 flex items-center gap-1 underline underline-offset-2">
-                <span>{{ currentSettings.provider === 'gemini' ? 'Get free Gemini API Key ↗' : 'Get OpenAI Key ↗' }}</span>
+                <span>Get a Gemini API key ↗</span>
                 <lucide-icon [img]="ExternalLinkIcon" class="w-3 h-3"></lucide-icon>
               </a>
             </div>
@@ -146,7 +101,7 @@ import {
                   [type]="showApiKey() ? 'text' : 'password'"
                   [(ngModel)]="currentSettings.apiKey"
                   (input)="testResult.set(null)"
-                  [placeholder]="currentSettings.provider === 'gemini' ? 'AIzaSy...' : 'sk-proj-...'"
+                  placeholder="AIzaSy..."
                   class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-800/90 border border-slate-700 focus:border-teal-500 focus:ring-1 focus:ring-teal-500 text-sm text-white placeholder-slate-500 outline-none transition-all font-mono"
                 />
                 <button 
@@ -194,37 +149,13 @@ import {
           <!-- Model Selector -->
           <div class="space-y-2">
             <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300">
-              3. AI Model Selection
+              2. Gemini Model
             </label>
             <select 
               [(ngModel)]="currentSettings.model"
               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800/90 border border-slate-700 focus:border-teal-500 focus:ring-1 focus:ring-teal-500 text-sm text-white outline-none cursor-pointer">
-              @if (currentSettings.provider === 'gemini') {
-                <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (Latest - Recommended)</option>
-                <option value="gemini-3.8-flash">Gemini 3.8 Flash (Latest - Recommended)</option>
-                <option value="gemini-2.5-flash">Gemini 2.5 Flash (Fast Reasoning)</option>
-                <option value="gemini-1.5-flash">Gemini 1.5 Flash (Legacy fallback)</option>
-              } @else {
-                <option value="gpt-4o-mini">GPT-4o Mini (Fast & Cost Effective)</option>
-                <option value="gpt-4o">GPT-4o (High Intelligence Flagship)</option>
-              }
+              <option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option>
             </select>
-          </div>
-
-          <!-- Offline / Demo Fallback Switch -->
-          <div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/60">
-            <div>
-              <div class="text-sm font-medium text-slate-200">Force Offline Simulation Mode</div>
-              <div class="text-xs text-slate-400">Ignore API key and use local offline mock generation</div>
-            </div>
-            <label class="relative inline-flex items-center cursor-pointer">
-              <input 
-                type="checkbox" 
-                [(ngModel)]="currentSettings.offlineDemoMode" 
-                class="sr-only peer"
-              />
-              <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-teal-500"></div>
-            </label>
           </div>
 
           <!-- Reset / Purge Storage -->
@@ -271,11 +202,9 @@ export class SettingsModalComponent {
   ShieldCheckIcon = ShieldCheck;
   EyeIcon = Eye;
   EyeOffIcon = EyeOff;
-  CheckIcon = Check;
   AlertCircleIcon = AlertCircle;
   Trash2Icon = Trash2;
   ExternalLinkIcon = ExternalLink;
-  SparklesIcon = Sparkles;
   ZapIcon = Zap;
   CheckCircle2Icon = CheckCircle2;
 
@@ -284,16 +213,6 @@ export class SettingsModalComponent {
   testResult = signal<{ success: boolean; message: string } | null>(null);
 
   currentSettings: AppSettings = { ...this.store.settings() };
-
-  setProvider(provider: 'gemini' | 'openai') {
-    this.currentSettings.provider = provider;
-    if (provider === 'gemini') {
-      this.currentSettings.model = 'gemini-3.8-flash';
-    } else {
-      this.currentSettings.model = 'gpt-4o-mini';
-    }
-    this.testResult.set(null);
-  }
 
   async runTestConnection() {
     this.isTesting.set(true);
@@ -314,7 +233,7 @@ export class SettingsModalComponent {
   }
 
   resetAllData() {
-    if (confirm('Are you sure you want to clear all sessions and reset to default demo data?')) {
+    if (confirm('Are you sure you want to clear all saved sessions and settings?')) {
       localStorage.clear();
       window.location.reload();
     }

@@ -9,18 +9,12 @@ import {
   Brain, 
   Layers, 
   HelpCircle, 
-  FileText, 
-  Search, 
+  Search,
   ArrowRight, 
   Trash2, 
-  CheckCircle2, 
   Key, 
   ShieldCheck,
-  Flame,
-  Clock,
-  BookOpen,
-  Settings,
-  Zap
+  BookOpen
 } from 'lucide-angular';
 
 @Component({
@@ -47,11 +41,11 @@ import {
 
         <!-- AI Connection Status Pill -->
         <div class="pt-2">
-          @if (isLiveAiConfigured()) {
+          @if (isGeminiConfigured()) {
             <div class="connection-status inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-emerald-950/50 border border-emerald-500/40 text-emerald-200 text-xs">
               <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
               <span>
-                <strong>{{ store.settings().provider === 'gemini' ? 'Gemini' : 'OpenAI' }} connected</strong>
+                <strong>Google Gemini API key configured</strong>
               </span>
               <button 
                 (click)="openSettings.emit()" 
@@ -63,7 +57,7 @@ import {
             <div class="connection-status inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-slate-900/90 border border-amber-500/40 text-amber-200 text-xs">
               <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
               <span>
-                <strong>Offline mode</strong>
+                <strong>Google Gemini API key required</strong>
               </span>
               <button 
                 (click)="openSettings.emit()" 
@@ -120,32 +114,11 @@ import {
                 type="text"
                 [(ngModel)]="topicInput"
                 (keydown.enter)="generateSession()"
-                placeholder="e.g. Quantum Computing, Transformer Attention, CRISPR, Macroeconomic Policy..."
+                placeholder="Enter a subject you want to study..."
                 class="study-input w-full pl-12 pr-4 py-3.5 rounded-2xl bg-slate-950/80 border border-slate-700/80 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 text-base text-white placeholder-slate-500 outline-none transition-all"
               />
             </div>
 
-            <!-- Quick Topic Pills -->
-            <div class="flex flex-wrap items-center gap-2 pt-1">
-              <span class="text-xs text-slate-500">Examples</span>
-              @for (preset of (showMoreTopics() ? sampleTopics : sampleTopics.slice(0, 3)); track preset) {
-                <button 
-                  type="button"
-                  (click)="setTopic(preset)"
-                  [attr.aria-pressed]="topicInput === preset"
-                  [class.selected-topic]="topicInput === preset"
-                  class="topic-suggestion px-2.5 py-1 rounded-lg text-xs bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-teal-300 border border-slate-700/60 transition-colors">
-                  {{ preset }}
-                </button>
-              }
-              <button
-                type="button"
-                (click)="showMoreTopics.set(!showMoreTopics())"
-                [attr.aria-expanded]="showMoreTopics()"
-                class="topic-more px-2 py-1 text-xs text-teal-300 hover:text-teal-200 transition-colors">
-                {{ showMoreTopics() ? 'Less' : 'More' }}
-              </button>
-            </div>
           </div>
         } @else {
           <div class="space-y-3">
@@ -154,13 +127,6 @@ import {
                 Paste Source Text, Notes, or Research Paper
               </label>
               <div class="flex items-center gap-2">
-                <button 
-                  type="button"
-                  (click)="loadSamplePaper()" 
-                  class="text-xs text-teal-400 hover:text-teal-300 underline underline-offset-2">
-                  Load sample paper
-                </button>
-                <span class="text-xs text-slate-500">|</span>
                 <span class="text-xs text-slate-400">{{ textInput.length }} chars</span>
               </div>
             </div>
@@ -168,7 +134,7 @@ import {
             <textarea 
               [(ngModel)]="textInput"
               rows="6"
-              placeholder="Paste raw article, research paper excerpt, markdown notes, documentation, or study guide..."
+              placeholder="Paste your notes or source text..."
               class="study-input w-full p-4 rounded-2xl bg-slate-950/80 border border-slate-700/80 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 text-sm text-slate-200 placeholder-slate-500 outline-none resize-y transition-all font-mono">
             </textarea>
           </div>
@@ -261,7 +227,7 @@ import {
             @if (store.isGenerating()) {
               <div class="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin"></div>
               <span>
-                {{ isLiveAiConfigured() ? 'Synthesizing with Live AI...' : 'Generating Micro-Modules...' }}
+                Generating with Google Gemini...
               </span>
             } @else {
               <lucide-icon [img]="SparklesIcon" class="w-4 h-4"></lucide-icon>
@@ -345,41 +311,21 @@ export class LandingComponent {
   BrainIcon = Brain;
   LayersIcon = Layers;
   HelpCircleIcon = HelpCircle;
-  FileTextIcon = FileText;
   SearchIcon = Search;
   ArrowRightIcon = ArrowRight;
   Trash2Icon = Trash2;
-  CheckCircle2Icon = CheckCircle2;
   KeyIcon = Key;
   ShieldCheckIcon = ShieldCheck;
-  FlameIcon = Flame;
-  ClockIcon = Clock;
   BookOpenIcon = BookOpen;
-  SettingsIcon = Settings;
-  ZapIcon = Zap;
 
   sourceType = signal<SourceType>('topic');
   selectedMode = signal<SessionMode>('standard');
-  showMoreTopics = signal(false);
   topicInput = '';
   textInput = '';
 
-  sampleTopics = [
-    'Quantum Computing & Superposition',
-    'Transformer Attention Mechanisms',
-    'CRISPR Gene Editing',
-    'Macroeconomics & Monetary Policy',
-    'Distributed Systems & Consensus',
-    'Neuroscience of Working Memory'
-  ];
-
-  isLiveAiConfigured(): boolean {
+  isGeminiConfigured(): boolean {
     const s = this.store.settings();
-    return !!(s.apiKey?.trim() && !s.offlineDemoMode);
-  }
-
-  setTopic(topic: string) {
-    this.topicInput = topic;
+    return !!s.apiKey?.trim();
   }
 
   isGenerateDisabled(): boolean {
@@ -387,11 +333,6 @@ export class LandingComponent {
       return !this.topicInput.trim();
     }
     return !this.textInput.trim() || this.textInput.trim().length < 20;
-  }
-
-  loadSamplePaper() {
-    this.textInput = `Neural Machine Translation by Jointly Learning to Align and Translate (Bahdanau et al.)
-Abstract: Neural machine translation is a recently proposed approach to machine translation. Unlike traditional statistical machine translation, neural machine translation aims at building a single neural network that can be jointly tuned to maximize the translation performance. The models proposed recently for neural machine translation often belong to a family of encoder-decoders and encode a source sentence into a fixed-length vector from which a decoder generates a translation. In this paper, we conjecture that the use of a fixed-length vector is a bottleneck in improving the performance of this basic encoder-decoder architecture, and propose an extension to this which allows a model to automatically (soft-)search for parts of a source sentence that are relevant to predicting a target word, without having to form these parts as a hard segment explicitly. The new architecture achieves translation performance comparable to the existing state-of-the-art phrase-based system on the task of English-to-French translation.`;
   }
 
   async generateSession() {

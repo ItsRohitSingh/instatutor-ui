@@ -9,10 +9,8 @@ const STORAGE_KEYS = {
 
 export const DEFAULT_SETTINGS: AppSettings = {
   apiKey: '',
-  provider: 'gemini',
-  model: 'gemini-3.8-flash',
-  temperature: 0.4,
-  offlineDemoMode: false
+  model: 'gemini-4-hydrogen',
+  temperature: 0.4
 };
 
 @Injectable({
@@ -73,7 +71,15 @@ export class StorageService {
       const raw = localStorage.getItem(STORAGE_KEYS.SETTINGS);
       if (!raw) return DEFAULT_SETTINGS;
       const parsed = JSON.parse(raw);
-      return { ...DEFAULT_SETTINGS, ...parsed };
+      return {
+        ...DEFAULT_SETTINGS,
+        apiKey: parsed.provider === 'openai'
+          || (typeof parsed.apiKey === 'string' && parsed.apiKey.startsWith('sk-'))
+          ? ''
+          : typeof parsed.apiKey === 'string' ? parsed.apiKey : DEFAULT_SETTINGS.apiKey,
+        model: DEFAULT_SETTINGS.model,
+        temperature: typeof parsed.temperature === 'number' ? parsed.temperature : DEFAULT_SETTINGS.temperature
+      };
     } catch (e) {
       console.error('Error loading settings', e);
       return DEFAULT_SETTINGS;
@@ -83,7 +89,10 @@ export class StorageService {
   saveSettings(settings: AppSettings): void {
     if (!this.isBrowser()) return;
     try {
-      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify({
+        ...settings,
+        model: DEFAULT_SETTINGS.model
+      }));
     } catch (e) {
       console.error('Error saving settings', e);
     }
