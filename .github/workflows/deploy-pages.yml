@@ -33,7 +33,7 @@ jobs:
         run: npm ci
 
       - name: Build Angular app for GitHub Pages
-        run: npm run build -- --base-href "/InstaTutor/"
+        run: npm run build -- --base-href "/instatutor-ui/"
 
       - name: Add .nojekyll
         run: touch dist/instatutor/browser/.nojekyll
