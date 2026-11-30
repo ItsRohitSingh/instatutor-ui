@@ -1,17 +1,11 @@
 import { Injectable } from '@angular/core';
-import { StudySession, AppSettings } from '../models/study-session.model';
+import { StudySession } from '../models/study-session.model';
 
 const STORAGE_KEYS = {
   SESSIONS: 'instatutor_sessions_v1',
   ACTIVE_SESSION_ID: 'instatutor_active_id_v1',
-  SETTINGS: 'instatutor_settings_v1'
+  LEGACY_SETTINGS: 'instatutor_settings_v1'
 } as const;
-
-export const DEFAULT_SETTINGS: AppSettings = {
-  apiKey: '',
-  model: 'gemini-4-hydrogen',
-  temperature: 0.4
-};
 
 @Injectable({
   providedIn: 'root'
@@ -65,36 +59,12 @@ export class StorageService {
     }
   }
 
-  loadSettings(): AppSettings {
-    if (!this.isBrowser()) return DEFAULT_SETTINGS;
-    try {
-      const raw = localStorage.getItem(STORAGE_KEYS.SETTINGS);
-      if (!raw) return DEFAULT_SETTINGS;
-      const parsed = JSON.parse(raw);
-      return {
-        ...DEFAULT_SETTINGS,
-        apiKey: parsed.provider === 'openai'
-          || (typeof parsed.apiKey === 'string' && parsed.apiKey.startsWith('sk-'))
-          ? ''
-          : typeof parsed.apiKey === 'string' ? parsed.apiKey : DEFAULT_SETTINGS.apiKey,
-        model: DEFAULT_SETTINGS.model,
-        temperature: typeof parsed.temperature === 'number' ? parsed.temperature : DEFAULT_SETTINGS.temperature
-      };
-    } catch (e) {
-      console.error('Error loading settings', e);
-      return DEFAULT_SETTINGS;
-    }
-  }
-
-  saveSettings(settings: AppSettings): void {
+  clearLegacySettings(): void {
     if (!this.isBrowser()) return;
     try {
-      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify({
-        ...settings,
-        model: DEFAULT_SETTINGS.model
-      }));
+      localStorage.removeItem(STORAGE_KEYS.LEGACY_SETTINGS);
     } catch (e) {
-      console.error('Error saving settings', e);
+      console.error('Error removing legacy API key from localStorage', e);
     }
   }
 
@@ -103,6 +73,7 @@ export class StorageService {
     try {
       localStorage.removeItem(STORAGE_KEYS.SESSIONS);
       localStorage.removeItem(STORAGE_KEYS.ACTIVE_SESSION_ID);
+      localStorage.removeItem(STORAGE_KEYS.LEGACY_SETTINGS);
     } catch (e) {
       console.error('Error clearing storage', e);
     }

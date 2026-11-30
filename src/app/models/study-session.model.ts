@@ -55,8 +55,3 @@ export interface StudySession {
   activeConceptId?: string;
 }
 
-export interface AppSettings {
-  apiKey: string;
-  model: string;
-  temperature: number;
-}

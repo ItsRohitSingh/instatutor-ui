@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - main
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'angular.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -28,6 +35,16 @@ jobs:
         with:
           node-version: 20
           cache: npm
+
+      - name: Configure backend URL
+        env:
+          BACKEND_API_URL: ${{ vars.INSTATUTOR_API_URL }}
+        run: |
+          if [ -z "$BACKEND_API_URL" ]; then
+            echo "Set the INSTATUTOR_API_URL repository variable to the deployed Worker URL."
+            exit 1
+          fi
+          node -e 'const fs = require("node:fs"); const url = new URL(process.env.BACKEND_API_URL); if (url.protocol !== "https:") throw new Error("INSTATUTOR_API_URL must use HTTPS."); fs.writeFileSync("public/config.json", JSON.stringify({ apiBaseUrl: url.origin }));'
 
       - name: Install dependencies
         run: npm ci

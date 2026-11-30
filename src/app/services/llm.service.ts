@@ -1,26 +1,20 @@
 import { Injectable } from '@angular/core';
-import { AppSettings, ConceptNode, Flashcard, QuizQuestion, StudySession, ChatMessage } from '../models/study-session.model';
+import { ConceptNode, Flashcard, QuizQuestion, StudySession, ChatMessage } from '../models/study-session.model';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 @Injectable({
   providedIn: 'root'
 })
 export class LlmService {
-  /**
-   * Tests the user's Google Gemini API key.
-   */
-  async testConnection(settings: AppSettings): Promise<{ success: boolean; message: string }> {
-    if (!settings.apiKey?.trim()) {
-      return { success: false, message: 'A Google Gemini API key is required.' };
+  async testConnection(): Promise<{ success: boolean; message: string }> {
+    const result = await this.post('/api/test', {});
+    if (!isRecord(result) || typeof result['success'] !== 'boolean' || typeof result['message'] !== 'string') {
+      throw new Error('Backend returned an invalid connection-test response.');
     }
-
-    try {
-      await this.callGemini(settings.apiKey, [
-        { role: 'user', content: 'Respond with exactly this JSON: {"status":"connected"}' }
-      ], true);
-      return { success: true, message: 'Successfully connected to Google Gemini (Gemini 4 Hydrogen)!' };
-    } catch (err: any) {
-      return { success: false, message: err.message || 'Connection test failed.' };
-    }
+    return { success: result['success'], message: result['message'] };
   }
 
   /**
@@ -29,75 +23,21 @@ export class LlmService {
   async generateStudySession(
     content: string,
     sourceType: 'text' | 'topic',
-    mode: 'standard' | 'quiz' | 'socratic',
-    settings: AppSettings
+    mode: 'standard' | 'quiz' | 'socratic'
   ): Promise<StudySession> {
-    if (!settings.apiKey?.trim()) {
-      throw new Error('A Google Gemini API key is required. Add your key in Settings to create a study session.');
-    }
-
-    const systemPrompt = `You are InstaTutor, an elite educational architect specializing in cognitive science, micro-learning, and structured pedagogy.
-Analyze the user's provided input (${sourceType === 'topic' ? 'Topic name' : 'Source text'}) and construct an interactive micro-learning study session.
-
-You MUST respond with a single valid JSON object strictly matching this TypeScript interface without any conversational prefix or suffix:
-
-interface StudySessionOutput {
-  title: string; // Concise, captivating title
-  summary: string; // 2-3 sentence high-impact summary
-  conceptMap: Array<{
-    id: string; // unique string e.g. "c1", "c1-1"
-    label: string; // clear concept name
-    description?: string; // 1-2 sentence definition
-    children?: Array<{
-      id: string;
-      label: string;
-      description?: string;
-      children?: Array<{
-        id: string;
-        label: string;
-        description?: string;
-      }>;
-    }>;
-  }>;
-  flashcards: Array<{
-    id: string;
-    front: string; // Clear question or concept inquiry
-    back: string; // Precise explanation and key takeaway
-    category: string; // Topic category
-  }>;
-  quizQuestions: Array<{
-    id: string;
-    question: string;
-    options: string[]; // Exactly 4 distinct options
-    correctIndex: number; // 0-indexed integer (0, 1, 2, or 3)
-    explanation: string; // Detailed pedagogical explanation of why this option is correct and others are flawed
-  }>;
-}
-
-Constraints:
-- Provide 2 to 4 top-level concept nodes with 1 to 3 sub-children each.
-- Generate 5 to 8 high-yield flashcards suitable for spaced repetition.
-- Generate 4 to 6 rigorous multiple-choice questions with 4 options each.
-- All IDs must be unique strings.
-- Output ONLY valid, parseable JSON.`;
-
-    const userPrompt = `Learning Mode: ${mode.toUpperCase()}
-Source Input Type: ${sourceType.toUpperCase()}
-Input Content:
-"""
-${content}
-"""`;
-
     try {
-      const rawJson = await this.callGemini(settings.apiKey, [
-        { role: 'user', content: `${systemPrompt}\n\n${userPrompt}` }
-      ], true);
-
-      const parsed = this.cleanAndParseJson(rawJson);
-      return this.normalizeSession(parsed, content, sourceType, mode);
+      const generated = await this.post('/api/generate', {
+        content,
+        sourceType,
+        mode
+      });
+      if (!isRecord(generated)) {
+        throw new Error('Backend returned an invalid study-session response.');
+      }
+      return this.normalizeSession(generated, content, sourceType, mode);
     } catch (err: any) {
-      console.error('Direct LLM call failed:', err);
-      throw new Error(`AI Call Failed: ${err.message || 'Check API key or network'}`);
+      console.error('Backend generation request failed:', err);
+      throw new Error(`AI Call Failed: ${err.message || 'Check backend configuration or network'}`);
     }
   }
 
@@ -110,123 +50,71 @@ ${content}
     conversation: ChatMessage[],
     activeSession: StudySession,
     activeConcept: ConceptNode | null,
-    settings: AppSettings,
     isShowAnswerRequest: boolean = false
   ): Promise<{ content: string; isHint: boolean }> {
-    const conceptContext = activeConcept 
-      ? `Active Concept Context: "${activeConcept.label}" (${activeConcept.description || ''})`
-      : `General Subject Context: "${activeSession.title}"`;
-
-    const socraticRules = isShowAnswerRequest
-      ? `The student clicked "Show Me Answer". Provide a clear, comprehensive, and illuminating explanation of the question/concept, but end with a follow-up reflection question to confirm their understanding.`
-      : `CRITICAL SOCRATIC RULES:
-1. NEVER reveal the direct final answer or solve the problem outright.
-2. Probe understanding through scaffolded hints, analogies, and guiding questions.
-3. Keep responses concise, engaging, and friendly (2 to 4 sentences).
-4. If the student is close, validate their partial progress and nudge them the remaining distance.
-5. If the student is struggling or confused, break down the premise into a simpler sub-question.`;
-
-    const systemPrompt = `You are the InstaTutor Socratic Tutor for "${activeSession.title}".
-Session Summary: ${activeSession.summary}
-${conceptContext}
-
-${socraticRules}
-
-Tone: Encouraging, intellectually stimulating, rigorous yet accessible.`;
-
-    if (!settings.apiKey?.trim()) {
-      throw new Error('A Google Gemini API key is required. Add your key in Settings to continue the conversation.');
-    }
-
     try {
-      const fullPrompt = `${systemPrompt}\n\n` + conversation.map(m => `${m.role.toUpperCase()}: ${m.content}`).join('\n\n') + '\n\nASSISTANT:';
-      const reply = await this.callGemini(settings.apiKey, [
-        { role: 'user', content: fullPrompt }
-      ], false);
-
-      return {
-        content: reply.trim(),
-        isHint: !isShowAnswerRequest
-      };
+      const reply = await this.post('/api/chat', {
+        conversation: conversation.slice(-40).map(message => ({
+          role: message.role,
+          content: message.content
+        })),
+        activeSession: {
+          title: activeSession.title,
+          summary: activeSession.summary
+        },
+        activeConcept: activeConcept
+          ? { label: activeConcept.label, description: activeConcept.description || '' }
+          : null,
+        isShowAnswerRequest
+      });
+      if (!isRecord(reply) || typeof reply['content'] !== 'string' || typeof reply['isHint'] !== 'boolean') {
+        throw new Error('Backend returned an invalid chat response.');
+      }
+      return { content: reply['content'], isHint: reply['isHint'] };
     } catch (e: any) {
       console.error('LLM chat error:', e);
       throw new Error(`Socratic AI Error: ${e.message}`);
     }
   }
 
-  private async callGemini(apiKey: string, messages: { role: string; content: string }[], jsonMode: boolean): Promise<string> {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent?key=${apiKey.trim()}`;
-    
-    const contents = messages.map(m => ({
-      role: m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: m.content }]
-    }));
-
-    const body: any = {
-      contents,
-      generationConfig: {
-        temperature: 0.4,
-        maxOutputTokens: 4000
-      }
-    };
-
-    if (jsonMode) {
-      body.generationConfig.responseMimeType = 'application/json';
+  private async post(path: string, body: unknown): Promise<unknown> {
+    const configResponse = await fetch(new URL('config.json', document.baseURI));
+    if (!configResponse.ok) {
+      throw new Error(`Could not load application configuration (${configResponse.status}).`);
     }
 
-    let response: Response;
-    for (let attempt = 0; ; attempt++) {
-      response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
+    const config: unknown = await configResponse.json();
+    if (typeof config !== 'object' || config === null || !('apiBaseUrl' in config)
+      || typeof config.apiBaseUrl !== 'string' || !config.apiBaseUrl.trim()) {
+      throw new Error('Backend URL is missing from config.json.');
+    }
 
-      const retryableStatuses = [429, 500, 502, 503, 504];
-      if (response.ok || !retryableStatuses.includes(response.status) || attempt >= 2) break;
+    const response = await fetch(`${config.apiBaseUrl.replace(/\/+$/, '')}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
 
-      const retryAfter = Number(response.headers.get('Retry-After'));
-      const delay = Number.isFinite(retryAfter) && retryAfter > 0
-        ? Math.min(retryAfter * 1000, 10000)
-        : 1000 * (2 ** attempt);
-      await new Promise(resolve => setTimeout(resolve, delay));
+    let responseBody: unknown;
+    try {
+      responseBody = await response.json();
+    } catch {
+      throw new Error(`Backend returned an unreadable response (${response.status}).`);
     }
 
     if (!response.ok) {
-      const errorText = await response.text();
-      let parsedMessage = errorText;
-      try {
-        const errObj = JSON.parse(errorText);
-        parsedMessage = errObj.error?.message || errorText;
-      } catch {}
-      throw new Error(`Gemini API Error (${response.status}): ${parsedMessage}`);
+      const message = typeof responseBody === 'object' && responseBody !== null
+        && 'error' in responseBody
+        && typeof responseBody.error === 'object'
+        && responseBody.error !== null
+        && 'message' in responseBody.error
+        && typeof responseBody.error.message === 'string'
+        ? responseBody.error.message
+        : `Backend request failed (${response.status}).`;
+      throw new Error(message);
     }
 
-    const data = await response.json();
-    const candidate = data.candidates?.[0];
-    const text = candidate?.content?.parts?.[0]?.text;
-    if (!text) {
-      throw new Error('Gemini returned an empty response. Check safety filters or prompt length.');
-    }
-    return text;
-  }
-
-  private cleanAndParseJson(text: string): any {
-    let cleaned = text.trim();
-    if (cleaned.startsWith('```json')) {
-      cleaned = cleaned.replace(/^```json\s*/, '').replace(/```\s*$/, '');
-    } else if (cleaned.startsWith('```')) {
-      cleaned = cleaned.replace(/^```\s*/, '').replace(/```\s*$/, '');
-    }
-
-    // Extract between outermost braces in case of surrounding text
-    const firstBrace = cleaned.indexOf('{');
-    const lastBrace = cleaned.lastIndexOf('}');
-    if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-      cleaned = cleaned.substring(firstBrace, lastBrace + 1);
-    }
-
-    return JSON.parse(cleaned);
+    return responseBody;
   }
 
   private normalizeSession(

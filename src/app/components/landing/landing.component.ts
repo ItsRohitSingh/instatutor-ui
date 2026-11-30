@@ -12,7 +12,6 @@ import {
   Search,
   ArrowRight, 
   Trash2, 
-  Key, 
   ShieldCheck,
   BookOpen
 } from 'lucide-angular';
@@ -39,34 +38,16 @@ import {
           Start with a topic or your own notes. Get a focused study space with a tutor, flashcards, a concept map, and a quiz.
         </p>
 
-        <!-- AI Connection Status Pill -->
         <div class="pt-2">
-          @if (isGeminiConfigured()) {
-            <div class="connection-status inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-emerald-950/50 border border-emerald-500/40 text-emerald-200 text-xs">
-              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span>
-                <strong>Google Gemini API key configured</strong>
-              </span>
-              <button 
-                (click)="openSettings.emit()" 
-                class="ml-2 px-2.5 py-0.5 rounded-lg bg-emerald-900/60 hover:bg-emerald-800 text-emerald-200 font-semibold border border-emerald-700/50 transition-colors">
-                Configure
-              </button>
-            </div>
-          } @else {
-            <div class="connection-status inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-slate-900/90 border border-amber-500/40 text-amber-200 text-xs">
-              <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-              <span>
-                <strong>Google Gemini API key required</strong>
-              </span>
-              <button 
-                (click)="openSettings.emit()" 
-                class="ml-2 px-3 py-1 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-400 hover:from-teal-400 hover:to-emerald-300 text-slate-950 font-bold shadow-md transition-all flex items-center gap-1.5">
-                <lucide-icon [img]="KeyIcon" class="w-3.5 h-3.5"></lucide-icon>
-                <span>Connect AI</span>
-              </button>
-            </div>
-          }
+          <div class="connection-status inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-emerald-950/50 border border-emerald-500/40 text-emerald-200 text-xs">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            <span><strong>AI requests use the secure InstaTutor backend</strong></span>
+            <button 
+              (click)="openSettings.emit()" 
+              class="ml-2 px-2.5 py-0.5 rounded-lg bg-emerald-900/60 hover:bg-emerald-800 text-emerald-200 font-semibold border border-emerald-700/50 transition-colors">
+              Test connection
+            </button>
+          </div>
         </div>
       </div>
 
@@ -96,7 +77,7 @@ import {
 
           <div class="hidden sm:flex items-center gap-2 text-xs text-slate-400">
             <lucide-icon [img]="ShieldCheckIcon" class="w-4 h-4 text-emerald-400"></lucide-icon>
-            <span>Runs locally in your browser</span>
+            <span>Your study sessions stay in this browser</span>
           </div>
         </div>
 
@@ -314,7 +295,6 @@ export class LandingComponent {
   SearchIcon = Search;
   ArrowRightIcon = ArrowRight;
   Trash2Icon = Trash2;
-  KeyIcon = Key;
   ShieldCheckIcon = ShieldCheck;
   BookOpenIcon = BookOpen;
 
@@ -322,11 +302,6 @@ export class LandingComponent {
   selectedMode = signal<SessionMode>('standard');
   topicInput = '';
   textInput = '';
-
-  isGeminiConfigured(): boolean {
-    const s = this.store.settings();
-    return !!s.apiKey?.trim();
-  }
 
   isGenerateDisabled(): boolean {
     if (this.sourceType() === 'topic') {

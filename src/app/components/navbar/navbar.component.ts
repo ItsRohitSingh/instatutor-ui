@@ -109,11 +109,6 @@ import {
             title="Settings"
             class="p-2 rounded-xl text-slate-300 hover:text-white bg-slate-900/80 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all flex items-center gap-1.5 text-xs font-medium">
             <lucide-icon [img]="SettingsIcon" class="w-4 h-4"></lucide-icon>
-            @if (store.settings().apiKey.trim()) {
-              <span class="w-2 h-2 rounded-full bg-teal-400"></span>
-            } @else {
-              <span class="w-2 h-2 rounded-full bg-amber-400" title="Google Gemini API key required"></span>
-            }
           </button>
 
         </div>

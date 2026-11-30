@@ -1,5 +1,5 @@
 import { Injectable, inject, signal, computed, effect } from '@angular/core';
-import { StudySession, ConceptNode, Flashcard, QuizQuestion, ChatMessage, AppSettings } from '../models/study-session.model';
+import { StudySession, ConceptNode, Flashcard, QuizQuestion, ChatMessage } from '../models/study-session.model';
 import { StorageService } from './storage.service';
 import { LlmService } from './llm.service';
 import { SpacedRepetitionService } from './spaced-repetition.service';
@@ -19,7 +19,6 @@ export class SessionStoreService {
   readonly activeSessionId = signal<string | null>(null);
   readonly activeConceptId = signal<string | null>(null);
   readonly activeTab = signal<WorkspaceTab>('chat');
-  readonly settings = signal<AppSettings>(this.storage.loadSettings());
   
   // Loading & async status signals
   readonly isGenerating = signal<boolean>(false);
@@ -107,14 +106,10 @@ export class SessionStoreService {
       this.storage.saveActiveSessionId(activeId);
     });
 
-    // Auto-sync settings
-    effect(() => {
-      const currentSettings = this.settings();
-      this.storage.saveSettings(currentSettings);
-    });
   }
 
   private initializeState(): void {
+    this.storage.clearLegacySettings();
     const legacySampleIds = new Set([
       'session-quantum-computing',
       'session-transformer-architecture',
@@ -146,8 +141,8 @@ export class SessionStoreService {
     }, 5000);
   }
 
-  async testConnection(settings: AppSettings) {
-    return this.llmService.testConnection(settings);
+  async testConnection() {
+    return this.llmService.testConnection();
   }
 
   selectSession(id: string): void {
@@ -180,8 +175,7 @@ export class SessionStoreService {
       const newSession = await this.llmService.generateStudySession(
         content,
         sourceType,
-        mode,
-        this.settings()
+        mode
       );
 
       this.sessions.update(list => [newSession, ...list]);
@@ -307,7 +301,6 @@ export class SessionStoreService {
         updatedMessages,
         currentSession,
         this.activeConcept(),
-        this.settings(),
         isShowAnswer
       );
 
@@ -369,9 +362,8 @@ export class SessionStoreService {
     });
   }
 
-  updateSettings(patch: Partial<AppSettings>): void {
-    this.settings.update(curr => ({ ...curr, ...patch }));
-    this.showToast('Settings saved to localStorage', 'success');
+  clearSavedData(): void {
+    this.storage.clearAll();
   }
 
   exportSessionJson(sessionId?: string): string {
